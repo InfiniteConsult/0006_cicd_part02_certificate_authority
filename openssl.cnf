@@ -1,0 +1,57 @@
+[ ca ]
+default_ca = CA_default
+
+[ CA_default ]
+# --- Directory and file locations ---
+dir               = ./pki
+certs             = $dir/certs
+crl_dir           = $dir/crl
+new_certs_dir     = $dir/newcerts
+database          = $dir/index.txt
+serial            = $dir/serial
+RANDFILE          = $dir/private/.rand
+
+# --- CA Key and Certificate ---
+private_key       = $dir/private/ca.key
+certificate       = $dir/certs/ca.pem
+
+# --- Policy & Extensions ---
+default_md        = sha256
+default_days      = 3650  # 10 years
+policy            = policy_strict
+x509_extensions   = v3_ca
+
+[ policy_strict ]
+# Rules for signing: which fields must match the CA
+countryName             = match
+stateOrProvinceName     = match
+organizationName        = match
+organizationalUnitName  = optional
+commonName              = supplied
+emailAddress            = optional
+
+[ req ]
+# This section is used by the 'openssl req' command
+default_bits        = 4096
+distinguished_name  = req_distinguished_name
+string_mask         = utf8only
+default_md          = sha256
+# Tell 'openssl req -x509' to use our 'v3_ca' extensions
+x509_extensions     = v3_ca
+
+[ req_distinguished_name ]
+# These are the DN fields it will prompt you for
+countryName                     = Country Name (2 letter code)
+stateOrProvinceName             = State or Province Name
+localityName                    = Locality Name (eg, city)
+organizationName                = Organization Name
+organizationalUnitName          = Organizational Unit Name (eg, section)
+commonName                      = Common Name (e.g. server FQDN or YOUR name)
+emailAddress                    = Email Address
+
+[ v3_ca ]
+# --- Extensions for the Root CA certificate itself ---
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always,issuer
+basicConstraints = critical, CA:TRUE, pathlen:0
+keyUsage = critical, digitalSignature, cRLSign, keyCertSign
