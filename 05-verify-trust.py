@@ -9,7 +9,7 @@ from pathlib import Path
 # This is the "simple name" of the certificate we want to use.
 # It must match one of the subdirectories we created in pki/services/
 # We will use 'gitlab' as our test certificate.
-CERT_NAME = "gitlab"
+CERT_NAME = "gitlab.cicd.local"
 
 # Find the '~/cicd_stack/ca' directory from the user's home
 HOME_DIR = Path.home()

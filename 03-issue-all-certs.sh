@@ -11,16 +11,16 @@
 #
 # Note the nested paths for ELK, which our script handles automatically.
 SERVICES=(
-  "gitlab"
-  "jenkins"
-  "artifactory"
-  "sonarqube"
-  "mattermost"
-  "elk/elasticsearch"
-  "elk/logstash"
-  "elk/kibana"
-  "prometheus"
-  "grafana"
+  "gitlab.cicd.local"
+  "jenkins.cicd.local"
+  "artifactory.cicd.local"
+  "sonarqube.cicd.local"
+  "mattermost.cicd.local"
+  "elk/elasticsearch.cicd.local"
+  "elk/logstash.cicd.local"
+  "elk/kibana.cicd.local"
+  "prometheus.cicd.local"
+  "grafana.cicd.local"
 )
 
 ISSUER_SCRIPT="./02-issue-service-cert.sh"

@@ -4,11 +4,11 @@
 #
 # USAGE: ./02-issue-service-cert.sh <service_name_or_path>
 #
-# EXAMPLE: ./02-issue-service-cert.sh gitlab
-# EXAMPLE: ./02-issue-service-cert.sh elk/elasticsearch
+# EXAMPLE: ./02-issue-service-cert.sh gitlab.cicd.local
+# EXAMPLE: ./02-issue-service-cert.sh elk/elasticsearch.cicd.local
 #
-# This will create a new directory 'pki/services/gitlab'
-# containing 'gitlab.key.pem' and 'gitlab.crt.pem'.
+# This will create a new directory 'pki/services/gitlab.cicd.local'
+# containing 'gitlab.cicd.local.key.pem' and 'gitlab.cicd.local.crt.pem'.
 
 cd ~/cicd_stack/ca || (echo "no CICD directory present" && exit)
 

@@ -8,7 +8,7 @@ But we have a new, critical "pain point." Our services can communicate, but they
 
 ### Pedagogical Failure (Browsers)
 
-If we were to deploy GitLab right now on `http://gitlab`, our browsers would immediately betray the problem. We would be faced with a "Not Secure" warning in the address bar. This breaks user trust and, for many modern web features, can block functionality entirely.
+If we were to deploy GitLab right now on `http://gitlab.cicd.local`, our browsers would immediately betray the problem. We would be faced with a "Not Secure" warning in the address bar. This breaks user trust and, for many modern web features, can block functionality entirely.
 
 If we tried to use a "magic" self-signed certificate (which we will deconstruct later), the problem gets *worse*. The browser would present a full-page, "Your connection is not private" interstitial error (like `NET::ERR_CERT_AUTHORITY_INVALID` or `ERR_INSECURE_RESPONSE`). This is a hard stop for most users.
 
@@ -17,7 +17,7 @@ If we tried to use a "magic" self-signed certificate (which we will deconstruct 
 This "pain point" is not just cosmetic. It's a functional "stack killer" for our specific set of tools.
 
 * **`curl`**: Any script using `curl` to access an HTTPS service with a bad certificate will fail with a hard error: `curl: (60) SSL certificate problem: unable to get local issuer certificate`. The only way around this is to use the `--insecure` flag, which is a terrible security practice.
-* **The "Java Gotcha"**: This is the most critical failure for our stack. Jenkins, Artifactory, and SonarQube are all Java applications. When our Jenkins container tries to make an API call or receive a webhook from our `https://gitlab` server, the Java Virtual Machine (JVM) will reject the untrusted certificate and throw a fatal `javax.net.ssl.SSLHandshakeException`.
+* **The "Java Gotcha"**: This is the most critical failure for our stack. Jenkins, Artifactory, and SonarQube are all Java applications. When our Jenkins container tries to make an API call or receive a webhook from our `https://gitlab.cicd.local` server, the Java Virtual Machine (JVM) will reject the untrusted certificate and throw a fatal `javax.net.ssl.SSLHandshakeException`.
 
 This single Java exception will bring our entire automated pipeline to a grinding halt.
 
@@ -297,7 +297,7 @@ We have successfully built our "passport office" (our Root CA). We have a secure
 
 Now, we must start issuing "passports" (service certificates) for each of our 10 services. We could do this one by one, but that would be a tedious and error-prone manual process. Instead, we will immediately automate this.
 
-We will create a single, reusable script named `02-issue-service-cert.sh`. This script will be our "passport printer." We will be able to run `./02-issue-service-cert.sh gitlab` or `./02-issue-service-cert.sh jenkins`, and it will automatically:
+We will create a single, reusable script named `02-issue-service-cert.sh`. This script will be our "passport printer." We will be able to run `./02-issue-service-cert.sh gitlab` or `./02-issue-service-cert.sh jenkins.cicd.local`, and it will automatically:
 
 1.  Create a secure, isolated directory for the service.
 2.  Generate a new private key for that service.
@@ -435,7 +435,7 @@ We include three entries for maximum compatibility:
 
 ### Lesson 2: The "Nested Path Gotcha" (Using `basename`)
 
-The second "pain point" we discovered was when we tried to issue a certificate for `elk/elasticsearch`. Our script failed because it tried to create a file named `.../elk/elasticsearch/elk/elasticsearch.key.pem`, which is redundant and wrong.
+The second "pain point" we discovered was when we tried to issue a certificate for `elk/elasticsearch.cicd.local`. Our script failed because it tried to create a file named `.../elk/elasticsearch.cicd.local/elk/elasticsearch.cicd.local.key.pem`, which is redundant and wrong.
 
 The solution is the `basename` command:
 
@@ -447,10 +447,10 @@ CERT_NAME=$(basename "$SERVICE_NAME")
 
 This command is a standard Linux utility that strips the directory path from a string.
 
-* If `$SERVICE_NAME` is `gitlab`, `basename` returns `gitlab`.
-* If `$SERVICE_NAME` is `elk/elasticsearch`, `basename` returns `elasticsearch`.
+* If `$SERVICE_NAME` is `gitlab.cicd.local`, `basename` returns `gitlab.cicd.local`.
+* If `$SERVICE_NAME` is `elk/elasticsearch.cicd.local`, `basename` returns `elasticsearch.cicd.local`.
 
-This allows us to use the full `$SERVICE_NAME` to create the *directory path* (`pki/services/elk/elasticsearch`) but use the clean `$CERT_NAME` for all the *filenames* (e.g., `elasticsearch.key.pem`).
+This allows us to use the full `$SERVICE_NAME` to create the *directory path* (`pki/services/elk/elasticsearch.cicd.local`) but use the clean `$CERT_NAME` for all the *filenames* (e.g., `elasticsearch.cicd.local.key.pem`).
 
 ### Lesson 3: The `openssl ca` Command
 
@@ -496,16 +496,16 @@ Create this file on your **host machine** at `~/cicd_stack/ca/03-issue-all-certs
 #
 # Note the nested paths for ELK, which our script handles automatically.
 SERVICES=(
-  "gitlab"
-  "jenkins"
-  "artifactory"
-  "sonarqube"
-  "mattermost"
-  "elk/elasticsearch"
-  "elk/logstash"
-  "elk/kibana"
-  "prometheus"
-  "grafana"
+  "gitlab.cicd.local"
+  "jenkins.cicd.local"
+  "artifactory.cicd.local"
+  "sonarqube.cicd.local"
+  "mattermost.cicd.local"
+  "elk/elasticsearch.cicd.local"
+  "elk/logstash.cicd.local"
+  "elk/kibana.cicd.local"
+  "prometheus.cicd.local"
+  "grafana.cicd.local"
 )
 
 ISSUER_SCRIPT="./02-issue-service-cert.sh"
@@ -572,13 +572,13 @@ We have successfully built our "passport office" and printed a full set of valid
 
 This leads us to a new, critical "pain point."
 
-If we were to deploy a service right now using our new `gitlab.pem` certificate, our browsers would *still* show a full-page security warning.
+If we were to deploy a service right now using our new `gitlab.cicd.local.key.pem` certificate, our browsers would *still* show a full-page security warning.
 
 However, the error would be different. It would no longer be `NET::ERR_CERT_COMMON_NAME_INVALID` (which our SANs fixed). Instead, it would be **`NET::ERR_CERT_AUTHORITY_INVALID`**.
 
 > **The Analogy: The "Untrusted Passport Office"**
 >
-> This new error is a crucial distinction. The browser is no longer complaining about the "passport" itself (`gitlab.pem`). It's complaining about the *issuer*.
+> This new error is a crucial distinction. The browser is no longer complaining about the "passport" itself (`gitlab.cicd.local.crt.pem`). It's complaining about the *issuer*.
 >
 > The browser is acting as the border agent, looking at our valid "passport" and saying:
 >
@@ -805,7 +805,7 @@ We have now executed three complex, "first principles" operations:
 2.  We manually configured our **Host OS** to trust our CA, fixing `curl`, Chrome, and Firefox.
 3.  We configured our **`dev-container`** to trust our CA by modifying its `entrypoint.sh`.
 
-The plan is complete, but we must *verify* it. We will now run a simple, local HTTPS server *on our host machine* using one of the "passports" we just printed (our `gitlab` certificate). We will then test if our browsers and our `dev-container` trust it.
+The plan is complete, but we must *verify* it. We will now run a simple, local HTTPS server *on our host machine* using one of the "passports" we just printed (our `gitlab.cicd.local` certificate). We will then test if our browsers and our `dev-container` trust it.
 
 ### Action 1: The Python Test Server
 
@@ -825,7 +825,7 @@ from pathlib import Path
 # This is the "simple name" of the certificate we want to use.
 # It must match one of the subdirectories we created in pki/services/
 # We will use 'gitlab' as our test certificate.
-CERT_NAME = "gitlab"
+CERT_NAME = "gitlab.cicd.local"
 
 # Find the '~/cicd_stack/ca' directory from the user's home
 HOME_DIR = Path.home()
@@ -886,7 +886,7 @@ except KeyboardInterrupt:
 
 * `CERT_DIR = HOME_DIR / "cicd_stack" / "ca" ...`: This Python code robustly finds the certificates we created by looking in our `~/cicd_stack/ca` directory.
 * `context = ssl.SSLContext(...)`: This creates the secure SSL/TLS context for our server.
-* `context.load_cert_chain(...)`: This is the key line. It loads our service "passport" (`gitlab.crt.pem`) and its corresponding "passport key" (`gitlab.key.pem`).
+* `context.load_cert_chain(...)`: This is the key line. It loads our service "passport" (`gitlab.cicd.local.crt.pem`) and its corresponding "passport key" (`gitlab.cicd.local.key.pem`).
 * `httpd.socket = context.wrap_socket(...)`: This "wraps" our standard HTTP server in the secure SSL context, upgrading it to HTTPS.
 
 ### Action 2: Run the Server and Verify
@@ -938,7 +938,7 @@ From your **host machine**:
 ```bash
 # (Run on HOST)
 # Copy the gitlab certs/key folder into the 'data' directory
-cp -r ~/cicd_stack/ca/pki/services/gitlab/ ~/Documents/FromFirstPrinciples/data/
+cp -r ~/cicd_stack/ca/pki/services/gitlab.cicd.local/ ~/Documents/FromFirstPrinciples/data/
 ```
 
 **Action 2 (Container): Run the Server**
@@ -955,7 +955,7 @@ docker exec -it dev-container bash
 mkdir -p ~/cicd_stack/ca/pki/services/
 
 # 2. Copy the certs from our 'dropbox' to the expected path
-cp -r ~/data/gitlab/ ~/cicd_stack/ca/pki/services/
+cp -r ~/data/gitlab.cicd.local/ ~/cicd_stack/ca/pki/services/
 
 # 3. Navigate to the article directory
 cd ~/articles/0006_cicd_part02_certificate_authority/
@@ -969,8 +969,8 @@ The server will start successfully inside the container, as it can now find its 
 
 ```
 --- Starting HTTPS server on https://localhost:8443 ---
-Loading certificate: /home/warren_jitsing/cicd_stack/ca/pki/services/gitlab/gitlab.crt.pem
-Loading private key: /home/warren_jitsing/cicd_stack/ca/pki/services/gitlab/gitlab.key.pem
+Loading certificate: /home/warren_jitsing/cicd_stack/ca/pki/services/gitlab.cicd.local/gitlab.cicd.local.crt.pem
+Loading private key: /home/warren_jitsing/cicd_stack/ca/pki/services/gitlab.cicd.local/gitlab.cicd.local.key.pem
 --- Server is running. Open https://localhost:8443 in your browser. ---
 Press Ctrl+C to stop.
 ```
@@ -1010,7 +1010,7 @@ You can now stop the Python server with `Ctrl+C` and remove the temporary certif
 ```bash
 # (Inside dev-container - Terminal 1)
 rm -rf ~/cicd_stack/
-rm -rf ~/data/gitlab/
+rm -rf ~/data/gitlab.cicd.local/
 ```
 
 
